@@ -521,4 +521,10 @@
     <string name="CustomQuickMessage">Custom quick message</string>
     <string name="ResetSettings">Reset Settings</string>
     <string name="ResetSettingsAlert">Reset everything under Nnngram Settings to defaults? This also clears the custom API, translation API tokens, message filters, channel aliases, custom quick messages and other data saved there. The passcode and the settings and themes of Telegram itself are not affected. The app will restart.</string>
+    <!-- Per-call volume controls and the scope of changes to other participants. -->
+    <string name="VoipLocalVolume">Local volume only</string>
+    <string name="VoipLocalVolumeHint">Volume and mute apply only here</string>
+    <string name="VoipAdminVolumeHint">Changes may affect other members</string>
+    <string name="VoipSyncedVolumeHint">Changes are sent to Telegram</string>
+    <string name="VoipResetVolume">Reset volume</string>
 </resources>
