@@ -153,6 +153,7 @@ dependencies {
     api(project(":TMessagesProj_Modules:media3:media-lib-decoder-ffmpeg"))
     api(project(":TMessagesProj_Modules:media3:media-lib-session"))
     api(project(":jlatexmath"))
+    testImplementation("junit:junit:4.13.2")
 }
 
 android {
