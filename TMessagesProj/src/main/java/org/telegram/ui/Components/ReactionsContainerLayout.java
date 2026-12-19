@@ -1184,6 +1184,7 @@ public class ReactionsContainerLayout extends FrameLayout implements Notificatio
             }
         }
         hasStar = false;
+        final boolean hideChannelStarsReaction = xyz.nextalone.nnngram.helpers.StarsReactionHelper.shouldHideChannelStarsReaction(currentAccount);
         if (type == TYPE_TAGS) {
             allReactionsAvailable = UserConfig.getInstance(currentAccount).isPremium();
             fillRecentReactionsList(visibleReactions);
@@ -1192,15 +1193,18 @@ public class ReactionsContainerLayout extends FrameLayout implements Notificatio
             fillRecentReactionsList(visibleReactions);
         } else if (hitLimit) {
             allReactionsAvailable = false;
-            if (reactionsChat != null && reactionsChat.paid_reactions_available) {
+            if (reactionsChat != null && reactionsChat.paid_reactions_available && !hideChannelStarsReaction) {
                 hasStar = true;
                 visibleReactions.add(ReactionsLayoutInBubble.VisibleReaction.asStar());
             }
             for (TLRPC.ReactionCount result : messageObject.messageOwner.reactions.results) {
+                if (hideChannelStarsReaction && result.reaction instanceof TLRPC.TL_reactionPaid) {
+                    continue;
+                }
                 visibleReactions.add(ReactionsLayoutInBubble.VisibleReaction.fromTL(result.reaction));
             }
         } else if (reactionsChat != null) {
-            if (reactionsChat != null && reactionsChat.paid_reactions_available) {
+            if (reactionsChat != null && reactionsChat.paid_reactions_available && !hideChannelStarsReaction) {
                 hasStar = true;
                 visibleReactions.add(ReactionsLayoutInBubble.VisibleReaction.asStar());
             }

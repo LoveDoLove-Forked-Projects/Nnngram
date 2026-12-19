@@ -47,6 +47,8 @@ import androidx.recyclerview.widget.ItemTouchHelper;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
+import org.telegram.messenger.UserConfig;
+import org.telegram.ui.Components.BulletinFactory;
 import com.jakewharton.processphoenix.ProcessPhoenix;
 
 import org.telegram.messenger.AndroidUtilities;
@@ -117,6 +119,8 @@ public class ChatSettingActivity extends BaseActivity {
     private int hideSendAsButtonRow;
     private int customDoubleClickTapRow;
     private int confirmToSendMediaMessagesRow;
+    private int hideChannelStarsReactionRow;
+    private int confirmStarsReactionRow;
     private int maxRecentStickerRow;
     private int unreadBadgeOnBackButtonRow;
     private int ignoreReactionMentionRow;
@@ -312,6 +316,24 @@ public class ChatSettingActivity extends BaseActivity {
             Config.toggleConfirmToSendMediaMessages();
             if (view instanceof TextCheckCell) {
                 ((TextCheckCell) view).setChecked(Config.confirmToSendMediaMessages);
+            }
+        } else if (position == hideChannelStarsReactionRow) {
+            if (!UserConfig.getInstance(currentAccount).isPremium()) {
+                BulletinFactory.of(this).createSimpleBulletin(R.raw.info, LocaleController.getString(R.string.starsReactionPremiumRequired)).show();
+                return;
+            }
+            Config.toggleHideChannelStarsReaction();
+            if (view instanceof TextCheckCell) {
+                ((TextCheckCell) view).setChecked(Config.hideChannelStarsReaction);
+            }
+        } else if (position == confirmStarsReactionRow) {
+            if (!UserConfig.getInstance(currentAccount).isPremium()) {
+                BulletinFactory.of(this).createSimpleBulletin(R.raw.info, LocaleController.getString(R.string.starsReactionPremiumRequired)).show();
+                return;
+            }
+            Config.toggleConfirmStarsReaction();
+            if (view instanceof TextCheckCell) {
+                ((TextCheckCell) view).setChecked(Config.confirmStarsReaction);
             }
         } else if (position == maxRecentStickerRow) {
             setMaxRecentSticker(view, position);
@@ -586,6 +608,8 @@ public class ChatSettingActivity extends BaseActivity {
         disablePreviewVideoSoundShortcutRow = addRow("disablePreviewVideoSoundShortcut");
         customDoubleClickTapRow = addRow("customDoubleClickTap");
         confirmToSendMediaMessagesRow = addRow("confirmToSendMediaMessages");
+        hideChannelStarsReactionRow = addRow("hideChannelStarsReaction");
+        confirmStarsReactionRow = addRow("confirmStarsReaction");
         maxRecentStickerRow = addRow("maxRecentSticker");
         unreadBadgeOnBackButtonRow = addRow("unreadBadgeOnBackButton");
         ignoreReactionMentionRow = addRow("ignoreReactionMention");
@@ -749,6 +773,22 @@ public class ChatSettingActivity extends BaseActivity {
                         textCell.setTextAndCheck(LocaleController.getString("disableTrendingSticker", R.string.disableTrendingSticker), Config.disableTrendingSticker, true);
                     } else if (position == confirmToSendMediaMessagesRow) {
                         textCell.setTextAndCheck(LocaleController.getString("confirmToSendMediaMessages", R.string.confirmToSendMediaMessages), Config.confirmToSendMediaMessages, true);
+                    } else if (position == hideChannelStarsReactionRow) {
+                        if (UserConfig.getInstance(currentAccount).isPremium()) {
+                            textCell.setEnabled(true, null);
+                            textCell.setTextAndCheck(LocaleController.getString("hideChannelStarsReaction", R.string.hideChannelStarsReaction), Config.hideChannelStarsReaction, true);
+                        } else {
+                            textCell.setTextAndValueAndCheck(LocaleController.getString("hideChannelStarsReaction", R.string.hideChannelStarsReaction), LocaleController.getString(R.string.starsReactionPremiumRequired), false, true, true);
+                            textCell.setEnabled(false, null);
+                        }
+                    } else if (position == confirmStarsReactionRow) {
+                        if (UserConfig.getInstance(currentAccount).isPremium()) {
+                            textCell.setEnabled(true, null);
+                            textCell.setTextAndCheck(LocaleController.getString("confirmStarsReaction", R.string.confirmStarsReaction), Config.confirmStarsReaction, true);
+                        } else {
+                            textCell.setTextAndValueAndCheck(LocaleController.getString("confirmStarsReaction", R.string.confirmStarsReaction), LocaleController.getString(R.string.starsReactionPremiumRequired), false, true, true);
+                            textCell.setEnabled(false, null);
+                        }
                     } else if (position == unreadBadgeOnBackButtonRow) {
                         textCell.setTextAndCheck(LocaleController.getString("unreadBadgeOnBackButton", R.string.unreadBadgeOnBackButton), Config.unreadBadgeOnBackButton, true);
                     } else if (position == ignoreReactionMentionRow) {

@@ -62,6 +62,8 @@ object Defines {
     @BooleanConfig const val unreadBadgeOnBackButton = "unreadBadgeOnBackButton"
     @BooleanConfig const val disableSendTyping = "disableSendTyping"
     @BooleanConfig const val ignoreReactionMention = "ignoreReactionMention"
+    @BooleanConfig const val hideChannelStarsReaction = "hideChannelStarsReaction"
+    @BooleanConfig const val confirmStarsReaction = "confirmStarsReaction"
     const val stickerSize = "customStickerSize"
     @BooleanConfig const val keepCopyFormatting = "keepCopyFormatting"
     @BooleanConfig const val dateOfForwardedMsg = "dateOfForwardedMsg"
