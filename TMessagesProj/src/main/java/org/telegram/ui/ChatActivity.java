@@ -32963,6 +32963,7 @@ public class ChatActivity extends BaseFragment implements
             final boolean isReactionsViewAvailable = Config.showReactions && !isEphemeral && !suggestEdit && !isSecretChat() && !isInScheduleMode() && currentUser == null && primaryMessage.hasReactions() && (!ChatObject.isChannel(currentChat) || currentChat.megagroup) && !ChatObject.isMonoForum(currentChat) && !availableReacts.isEmpty() && primaryMessage.messageOwner.reactions.can_see_list && !primaryMessage.isSecretMedia();
             final boolean isReactionsAvailable;
             if (Config.showReactions) {
+                final boolean hideChannelStarsReaction = xyz.nextalone.nnngram.helpers.StarsReactionHelper.shouldHideChannelStarsReaction(currentAccount);
                 if (suggestEdit || isEphemeral) {
                     isReactionsAvailable = false;
                 } else if (message.isForwardedChannelPost()) {
@@ -32970,10 +32971,10 @@ public class ChatActivity extends BaseFragment implements
                     if (chatInfo == null) {
                         isReactionsAvailable = true;
                     } else {
-                        isReactionsAvailable = !isSecretChat() && !isQuickRepliesOrWelcomeMessagesMode() && !isInScheduleMode() && primaryMessage.isReactionsAvailable() && (chatInfo != null && (!(chatInfo.available_reactions instanceof TLRPC.TL_chatReactionsNone) || chatInfo.paid_reactions_available)) && !availableReacts.isEmpty();
+                        isReactionsAvailable = !isSecretChat() && !isQuickRepliesOrWelcomeMessagesMode() && !isInScheduleMode() && primaryMessage.isReactionsAvailable() && (chatInfo != null && (!(chatInfo.available_reactions instanceof TLRPC.TL_chatReactionsNone) || (chatInfo.paid_reactions_available && !hideChannelStarsReaction))) && !availableReacts.isEmpty();
                     }
                 } else {
-                    isReactionsAvailable = !message.isSecretMedia() && !isQuickRepliesOrWelcomeMessagesMode() && !isSecretChat() && !isInScheduleMode() && primaryMessage.isReactionsAvailable() && (chatInfo != null && (!(chatInfo.available_reactions instanceof TLRPC.TL_chatReactionsNone) || chatInfo.paid_reactions_available) || (chatInfo == null && !ChatObject.isChannel(currentChat)) || currentUser != null || ChatObject.isMonoForum(currentChat)) && !availableReacts.isEmpty();
+                    isReactionsAvailable = !message.isSecretMedia() && !isQuickRepliesOrWelcomeMessagesMode() && !isSecretChat() && !isInScheduleMode() && primaryMessage.isReactionsAvailable() && (chatInfo != null && (!(chatInfo.available_reactions instanceof TLRPC.TL_chatReactionsNone) || (chatInfo.paid_reactions_available && !hideChannelStarsReaction)) || (chatInfo == null && !ChatObject.isChannel(currentChat)) || currentUser != null || ChatObject.isMonoForum(currentChat)) && !availableReacts.isEmpty();
                 }
             } else {
                 isReactionsAvailable = false;
@@ -34822,11 +34823,6 @@ public class ChatActivity extends BaseFragment implements
                 sheet.show();
                 return;
             }
-            if (fragmentView != null) {
-                try {
-                    fragmentView.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_VIEW_SETTING);
-                } catch (Exception ignore) {}
-            }
             final long chatId = -StarsController.MessageId.from(primaryMessage).did;
             final TLRPC.ChatFull chatFull = getMessagesController().getChatFull(chatId);
             if (chatFull != null && !chatFull.paid_reactions_available) {
@@ -34834,17 +34830,37 @@ public class ChatActivity extends BaseFragment implements
                 BulletinFactory.of(this).createSimpleBulletin(R.raw.stars_topup, AndroidUtilities.replaceTags(LocaleController.formatString(R.string.StarsReactionsDisabled, (chat != null ? chat.title : "")))).show(true);
                 return;
             }
-            StarsController.PendingPaidReactions pending = StarsController.getInstance(currentAccount).sendPaidReaction(primaryMessage, ChatActivity.this, +1, true, true, null);
-            if (pending != null && cell instanceof BaseCell) {
-                final StarReactionsOverlay overlay = getStarReactionsOverlay();
-                overlay.setMessageCell((BaseCell) cell);
-                pending.setOverlay(overlay);
-                overlay.show();
-                final int[] loc = new int[2], loc2 = new int[2];
-                cell.getLocationInWindow(loc);
-                overlay.getLocationInWindow(loc2);
-                overlay.tap(loc[0] - loc2[0] + x, loc[1] - loc2[1] + y + (cell instanceof ChatMessageCell ? ((ChatMessageCell) cell).starsPriceTopPadding : 0), false, true);
+            final View reactionCell = cell;
+            final Runnable performStarReactionSend = () -> {
+                if (fragmentView != null) {
+                    try {
+                        fragmentView.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_VIEW_SETTING);
+                    } catch (Exception ignore) {}
+                }
+                StarsController.PendingPaidReactions pending = StarsController.getInstance(currentAccount).sendPaidReaction(primaryMessage, ChatActivity.this, +1, true, true, null);
+                if (pending != null && reactionCell instanceof BaseCell) {
+                    final StarReactionsOverlay overlay = getStarReactionsOverlay();
+                    overlay.setMessageCell((BaseCell) reactionCell);
+                    pending.setOverlay(overlay);
+                    overlay.show();
+                    final int[] loc = new int[2], loc2 = new int[2];
+                    reactionCell.getLocationInWindow(loc);
+                    overlay.getLocationInWindow(loc2);
+                    overlay.tap(loc[0] - loc2[0] + x, loc[1] - loc2[1] + y + (reactionCell instanceof ChatMessageCell ? ((ChatMessageCell) reactionCell).starsPriceTopPadding : 0), false, true);
+                }
+            };
+            if (xyz.nextalone.nnngram.helpers.StarsReactionHelper.shouldConfirmStarsReaction(currentAccount)) {
+                if (getContext() != null) {
+                    showDialog(xyz.nextalone.nnngram.helpers.StarsReactionHelper.createConfirmDialog(
+                            getContext(),
+                            themeDelegate,
+                            1,
+                            performStarReactionSend,
+                            null));
+                }
+                return;
             }
+            performStarReactionSend.run();
             return;
         }
 
