@@ -930,6 +930,15 @@ public class FilterTabsView extends FrameLayout {
     private int allTabsWidth;
 
     private int additionalTabWidth;
+    private int extraTabWidth;
+
+    /** extra width added to every tab (and its selector) when there is no "All Chats" tab to spread them */
+    public void setExtraTabWidth(int width) {
+        if (extraTabWidth != width) {
+            extraTabWidth = width;
+            requestLayout();
+        }
+    }
 
     private boolean animatingIndicator;
     private float animatingIndicatorProgress;
@@ -1504,6 +1513,10 @@ public class FilterTabsView extends FrameLayout {
         return title;
     }
 
+    public void addTab(int id, int stableId, String text, boolean noanimate, boolean isDefault, boolean isLocked) {
+        addTab(id, stableId, text, null, null, noanimate, isDefault, isLocked);
+    }
+
     public void addTab(int id, int stableId, String text, String emoticon, ArrayList<TLRPC.MessageEntity> entities, boolean noanimate, boolean isDefault, boolean isLocked) {
        int position = tabs.size();
         if (position == 0 && selectedTabId == -1) {
@@ -1789,21 +1802,45 @@ public class FilterTabsView extends FrameLayout {
                     : LocaleController.getString("FilterAllChats", R.string.FilterAllChats), null, false);
                 trueTabsWidth = allTabsWidth - tabWith;
                 trueTabsWidth += firstTab.getWidth(false);
-            } else {
+                int prevWidth = additionalTabWidth;
+                additionalTabWidth = trueTabsWidth < width ? (width - trueTabsWidth) / tabs.size() : 0;
+                if (prevWidth != additionalTabWidth) {
+                    ignoreLayout = true;
+                    RecyclerView.ItemAnimator animator = listView.getItemAnimator();
+                    listView.setItemAnimator(null);
+                    adapter.notifyDataSetChanged();
+                    listView.setItemAnimator(animator);
+                    ignoreLayout = false;
+                }
+                updateTabsWidths();
+                invalidated = false;
+            } else if (Config.hideAllTab) {
                 trueTabsWidth = allTabsWidth;
+                int prevWidth = additionalTabWidth;
+                additionalTabWidth = trueTabsWidth < width ? (width - trueTabsWidth) / tabs.size() : 0;
+                if (prevWidth != additionalTabWidth) {
+                    ignoreLayout = true;
+                    RecyclerView.ItemAnimator animator = listView.getItemAnimator();
+                    listView.setItemAnimator(null);
+                    adapter.notifyDataSetChanged();
+                    listView.setItemAnimator(animator);
+                    ignoreLayout = false;
+                }
+                updateTabsWidths();
+                invalidated = false;
+            } else {
+                // Tabs without an "All Chats" tab still need their positions for the swipe indicator.
+                if (additionalTabWidth != extraTabWidth) {
+                    additionalTabWidth = extraTabWidth;
+                    ignoreLayout = true;
+                    RecyclerView.ItemAnimator animator = listView.getItemAnimator();
+                    listView.setItemAnimator(null);
+                    adapter.notifyDataSetChanged();
+                    listView.setItemAnimator(animator);
+                    ignoreLayout = false;
+                }
+                updateTabsWidths();
             }
-            int prevWidth = additionalTabWidth;
-            additionalTabWidth = trueTabsWidth < width ? (width - trueTabsWidth) / tabs.size() : 0;
-            if (prevWidth != additionalTabWidth) {
-                ignoreLayout = true;
-                RecyclerView.ItemAnimator animator = listView.getItemAnimator();
-                listView.setItemAnimator(null);
-                adapter.notifyDataSetChanged();
-                listView.setItemAnimator(animator);
-                ignoreLayout = false;
-            }
-            updateTabsWidths();
-            invalidated = false;
         }
         final int height = getPaddingTop() + dp(TABS_HEIGHT_DP) + getPaddingBottom() + (int) getUnreadOnlyBannerHeight();
         super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(height, MeasureSpec.EXACTLY));

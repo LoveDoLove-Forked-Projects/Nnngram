@@ -1176,7 +1176,7 @@ public class FileRefController extends BaseController {
                     FileLoadOperation operation = (FileLoadOperation) requester.args[1];
                 }
             }
-            if (requester.location instanceof TLRPC.TL_inputFileLocation || requester.location instanceof TLRPC.TL_inputPeerPhotoFileLocation) {
+            if (requester.location instanceof TLRPC.TL_inputFileLocation || requester.location instanceof TLRPC.TL_inputPeerPhotoFileLocation || requester.location instanceof TLRPC.TL_inputDocumentFileLocation) {
                 locationReplacement = new TLRPC.InputFileLocation[1];
                 needReplacement = new boolean[1];
             }
@@ -1570,7 +1570,7 @@ public class FileRefController extends BaseController {
         byte[] result = null;
         TLRPC.InputFileLocation[] locationReplacement = null;
         boolean[] needReplacement = null;
-        if (location instanceof TLRPC.TL_inputFileLocation || location instanceof TLRPC.TL_inputPeerPhotoFileLocation) {
+        if (location instanceof TLRPC.TL_inputFileLocation || location instanceof TLRPC.TL_inputPeerPhotoFileLocation || location instanceof TLRPC.TL_inputDocumentFileLocation) {
             locationReplacement = new TLRPC.InputFileLocation[1];
             needReplacement = new boolean[1];
         }
@@ -2184,6 +2184,17 @@ public class FileRefController extends BaseController {
         }
         if (location instanceof TLRPC.TL_inputDocumentFileLocation) {
             if (document.id == location.id) {
+                if (needReplacement != null && replacement != null && document.access_hash != location.access_hash) {
+                    // a file reference only works with the access hash it was issued for: when the refreshed document
+                    // has another one (the old location came from a stale cache), the whole location is replaced
+                    final TLRPC.TL_inputDocumentFileLocation newLocation = new TLRPC.TL_inputDocumentFileLocation();
+                    newLocation.id = document.id;
+                    newLocation.access_hash = document.access_hash;
+                    newLocation.file_reference = document.file_reference;
+                    newLocation.thumb_size = location.thumb_size;
+                    replacement[0] = newLocation;
+                    needReplacement[0] = true;
+                }
                 return document.file_reference;
             }
         } else {

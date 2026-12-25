@@ -1148,7 +1148,7 @@ public class BottomSheet extends Dialog implements BaseFragment.AttachedSheet {
      * and rises over it only as far as it has to, staying on the screen.
      */
     public void showSimpleMenu(View button, ItemOptions options, boolean down) {
-        if (!(options.getLayout() instanceof ActionBarPopupWindow.ActionBarPopupWindowLayout) || !button.isLaidOut() || !container.isAttachedToWindow()) {
+        if (!(options.getLayout() instanceof ActionBarPopupWindow.ActionBarPopupWindowLayout) || !button.isAttachedToWindow() || button.getWidth() <= 0 || !container.isAttachedToWindow()) { // not isLaidOut(): reset when the sheet's screen comes back
             options.show();
             return;
         }
@@ -1350,7 +1350,7 @@ public class BottomSheet extends Dialog implements BaseFragment.AttachedSheet {
 
     public BottomSheet(Context context, boolean needFocus, EdgeToEdge edgeToEdge, Theme.ResourcesProvider resourcesProvider) {
         super(context, R.style.TransparentDialog);
-        this.resourcesProvider = resourcesProvider;
+        this.resourcesProvider = resourcesProvider = Theme.getWindowsProvider(resourcesProvider);
         if (BuildVars.DEBUG_PRIVATE_VERSION) {
             LeakDetector.getInstance().add(this);
         }

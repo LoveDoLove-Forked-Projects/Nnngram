@@ -365,7 +365,7 @@ public class UnconfirmedAuthController {
         }
 
         public long expiresAfter() {
-            return ConnectionsManager.getInstance(currentAccount).getCurrentTime() + MessagesController.getInstance(currentAccount).authorizationAutoconfirmPeriod - date;
+            return ConnectionsManager.getInstance(currentAccount).getCurrentTime() + MessagesController.getInstance(currentAccount).config.authorizationAutoconfirmPeriod.getSeconds() - date;
         }
 
         public boolean expired() {

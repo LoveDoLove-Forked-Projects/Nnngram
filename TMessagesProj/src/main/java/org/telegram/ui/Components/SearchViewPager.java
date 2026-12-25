@@ -172,7 +172,6 @@ public class SearchViewPager extends ViewPagerFixed implements FilteredSearchVie
     }
 
     ChatPreviewDelegate chatPreviewDelegate;
-    SizeNotifierFrameLayout fragmentView;
 
     private final int folderId;
     int animateFromCount = 0;
@@ -294,7 +293,6 @@ public class SearchViewPager extends ViewPagerFixed implements FilteredSearchVie
             }
             dialogsSearchAdapter.setFilterDialogIds(dialogIds);
         }
-        fragmentView = (SizeNotifierFrameLayout) fragment.getFragmentView();
 
         searchListView = new RecyclerListView(context) {
             @Override
@@ -997,7 +995,7 @@ public class SearchViewPager extends ViewPagerFixed implements FilteredSearchVie
                     if (getContext() == null) {
                         return;
                     }
-                    BulletinFactory.of(fragmentView, null).createDownloadBulletin(BulletinFactory.FileType.UNKNOWNS, count, null).show();
+                    BulletinFactory.of(parent).createDownloadBulletin(BulletinFactory.FileType.UNKNOWNS, count, null).show();
                 }
             });
         } else if (id == forwardItemId || id == forwardNoQuoteItemId) {
@@ -1461,7 +1459,7 @@ public class SearchViewPager extends ViewPagerFixed implements FilteredSearchVie
 
     @Override
     protected void invalidateBlur() {
-        fragmentView.invalidateBlur();
+        parent.invalidateGlass();
     }
 
     BlurredBackgroundDrawableViewFactory blurredBackgroundDrawableFactory;

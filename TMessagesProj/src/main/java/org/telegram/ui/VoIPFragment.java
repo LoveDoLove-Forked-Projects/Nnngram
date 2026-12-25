@@ -31,7 +31,6 @@ import android.animation.AnimatorSet;
 import android.animation.ObjectAnimator;
 import android.animation.PropertyValuesHolder;
 import android.animation.ValueAnimator;
-import android.annotation.SuppressLint;
 import android.annotation.TargetApi;
 import android.app.Activity;
 import android.app.KeyguardManager;
@@ -156,9 +155,9 @@ import org.telegram.ui.Components.voip.VoIpSnowView;
 import org.telegram.ui.Components.voip.VoIpSwitchLayout;
 import org.telegram.ui.Stories.recorder.HintView2;
 import org.webrtc.EglBase;
-import org.webrtc.GlRectDrawer;
+import org.telegram.messenger.voip.render.VoIPGlRectDrawer;
 import org.webrtc.RendererCommon;
-import org.webrtc.TextureViewRenderer;
+import org.telegram.messenger.voip.render.TextureViewRenderer;
 
 import java.io.ByteArrayOutputStream;
 import java.util.ArrayList;
@@ -1468,7 +1467,7 @@ public class VoIPFragment implements
                 AndroidUtilities.runOnUIThread(VoIPPipContent::update);
             }
 
-        }, EglBase.CONFIG_PLAIN, new GlRectDrawer());
+        }, EglBase.CONFIG_PLAIN, new VoIPGlRectDrawer());
 
         callingUserMiniTextureRenderer.init(VideoCapturerDevice.getEglBase().getEglBaseContext(), null);
     }
@@ -3064,15 +3063,6 @@ public class VoIPFragment implements
                 .show();
         dlg.setCanceledOnTouchOutside(true);
         dlg.setOnDismissListener(dialog -> windowView.finish());
-    }
-
-    @SuppressLint("InlinedApi")
-    private void requestInlinePermissions() {
-        AlertsCreator.createDrawOverlayPermissionDialog(activity, (dialogInterface, i) -> {
-            if (windowView != null) {
-                windowView.finish();
-            }
-        }, true).show();
     }
 
     public TLRPC.Document replaceEmojiToLottieFrame(CharSequence text, int[] emojiOnly) {

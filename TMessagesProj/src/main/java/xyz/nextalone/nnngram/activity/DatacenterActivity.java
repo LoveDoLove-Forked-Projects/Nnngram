@@ -80,15 +80,7 @@ public class DatacenterActivity extends BaseActivity implements NotificationCent
         fragmentView.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundGray));
         SizeNotifierFrameLayout frameLayout = (SizeNotifierFrameLayout) fragmentView;
 
-        actionBar.setDrawBlurBackground(frameLayout);
-
         listView = new BlurredRecyclerView(context);
-        listView.addOnScrollListener(new RecyclerView.OnScrollListener() {
-            @Override
-            public void onScrolled(@NonNull RecyclerView recyclerView, int dx, int dy) {
-                frameLayout.invalidateBlur();
-            }
-        });
         listView.additionalClipBottom = AndroidUtilities.dp(200);
         listView.setLayoutManager(layoutManager = new LinearLayoutManager(context, LinearLayoutManager.VERTICAL, false));
         listView.setVerticalScrollBarEnabled(false);

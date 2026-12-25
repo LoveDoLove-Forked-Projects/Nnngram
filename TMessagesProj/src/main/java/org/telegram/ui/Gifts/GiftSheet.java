@@ -107,6 +107,7 @@ import org.telegram.tgnet.tl.TL_stars;
 import org.telegram.ui.AccountFrozenAlert;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.BaseFragment;
+import org.telegram.ui.ActionBar.GlassPillMenuHost;
 import org.telegram.ui.ActionBar.INavigationLayout;
 import org.telegram.ui.ActionBar.ActionBar;
 import org.telegram.ui.ActionBar.SimpleActionBar;
@@ -789,14 +790,23 @@ public class GiftSheet extends BottomSheetWithRecyclerListView implements Notifi
             .setPadding(dp(ResaleGiftsFragment.BalancePill.GLASS_PADDING_DP)));
         ScaleStateListAnimator.apply(balanceView);
         balanceView.setOnClickListener(v -> {
-            if (balanceView.lastBalance <= 0) return;
             final BaseFragment lastFragment = LaunchActivity.getLastFragment();
-            if (lastFragment != null) {
+            if (lastFragment == null) return;
+            final org.telegram.ui.Components.ItemOptions options = org.telegram.ui.Components.ItemOptions.makeOptions(container, resourcesProvider, balanceView);
+            balanceView.open(options, fragment -> {
                 final BaseFragment.BottomSheetParams bottomSheetParams = new BaseFragment.BottomSheetParams();
                 bottomSheetParams.transitionFromLeft = true;
                 bottomSheetParams.allowNestedScroll = false;
-                lastFragment.showAsSheet(new StarsIntroActivity(), bottomSheetParams);
-            }
+                lastFragment.showAsSheet(fragment, bottomSheetParams);
+            }, () -> {
+                if (balanceMenuHost == null) {
+                    balanceMenuHost = new GlassPillMenuHost(getSimpleMenuGlass(), BlurredBackgroundProviderImpl.simpleActionBar(resourcesProvider), resourcesProvider, dp(ResaleGiftsFragment.BalancePill.GLASS_PADDING_DP));
+                }
+                // the menu grows out of the balance's glass, at its edge of the screen
+                if (!balanceMenuHost.show(balanceView, balanceView.getContent(), false, getSimpleMenuOverlay(), options)) {
+                    options.show();
+                }
+            });
         });
         balanceView.setOnWidthChanged(width -> simpleActionBar.setTitleMinSideInset(width + dp(6)));
         simpleActionBar.addView(balanceView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, 46 + ResaleGiftsFragment.BalancePill.GLASS_PADDING_DP * 2, Gravity.RIGHT));
@@ -804,6 +814,8 @@ public class GiftSheet extends BottomSheetWithRecyclerListView implements Notifi
         glassEngine.setRoot(containerView);
         adapter.update(false); // with the place of the tabs, made just now
     }
+
+    private GlassPillMenuHost balanceMenuHost;
 
     private void setTabs(ArrayList<CharSequence> tabs) {
         if (tabsView == null) {
@@ -1182,7 +1194,7 @@ public class GiftSheet extends BottomSheetWithRecyclerListView implements Notifi
                 }
             }
         }
-        if (!MessagesController.getInstance(currentAccount).stargiftsBlocked && (!gifts.isEmpty() || userSettings != null && !userSettings.disallow_unique_stargifts && myGifts != null && !myGifts.gifts.isEmpty())) {
+        if (!MessagesController.getInstance(currentAccount).config.stargiftsBlocked.get() && (!gifts.isEmpty() || userSettings != null && !userSettings.disallow_unique_stargifts && myGifts != null && !myGifts.gifts.isEmpty())) {
             if (!pushedTopView) {
                 items.add(UItem.asCustom(topView));
             } else {
@@ -1602,6 +1614,19 @@ public class GiftSheet extends BottomSheetWithRecyclerListView implements Notifi
 
         private Text title, subtitle;
         private final Rect cardBackgroundPadding = new Rect();
+
+        private boolean liftedOnGlass;
+
+        /** The menu draws its glass under the lifted card: the card's own fill goes. */
+        public void setLiftedOnGlass(boolean onGlass) {
+            liftedOnGlass = onGlass;
+        }
+
+        /** The card's shape in the cell drawn at the given size (its corner radius aside). */
+        public static void getCardRect(RectF rect, float width, float height) {
+            rect.set(0, 0, width, height);
+            rect.inset(dp(CardBackground.PADDING_HORIZONTAL_DP), dp(CardBackground.PADDING_VERTICAL_DP));
+        }
         public void customDraw(View view, Canvas canvas, float width, float height, float progress) {
             canvas.save();
             canvas.scale(getScaleX(), getScaleY(), width / 2.0f, height / 2.0f);
@@ -1610,7 +1635,10 @@ public class GiftSheet extends BottomSheetWithRecyclerListView implements Notifi
             final float topPadding = gift != null ? dp(63) * progress : 0;
 
             cardBackground.setBounds(0, 0, (int) width, (int) height);
+            // lifted for the menu: on the menu's glass or background, as it goes up
+            cardBackground.setLifted(liftedOnGlass ? 0 : Theme.getColor(Theme.key_actionBarDefaultSubmenuBackground, Theme.getWindowsProvider(resourcesProvider)), progress);
             cardBackground.draw(canvas, progress);
+            cardBackground.setLifted(0, 0f);
             cardBackground.getPadding(cardBackgroundPadding);
 
             final float imageSize = lerp(dp(80), dp(120), progress);
@@ -1913,7 +1941,9 @@ public class GiftSheet extends BottomSheetWithRecyclerListView implements Notifi
                     cardBackground.setStrokeColors(PREMIUM_STROKE);
                 }
             } else {
-                cardBackground.setStrokeColors(gift.require_premium && !(allowResaleInGifts && gift.availability_resale > 0) ? PREMIUM_STROKE : null);
+                // the premium outline marks a premium-only gift in the store; a collectible keeps the flag of its base gift
+                final boolean premiumOnlyInStore = gift.require_premium && !(gift instanceof TL_stars.TL_starGiftUnique);
+                cardBackground.setStrokeColors(premiumOnlyInStore && !(allowResaleInGifts && gift.availability_resale > 0) ? PREMIUM_STROKE : null);
             }
             titleView.setVisibility(View.GONE);
             subtitleView.setVisibility(View.GONE);
@@ -2302,6 +2332,13 @@ public class GiftSheet extends BottomSheetWithRecyclerListView implements Notifi
                     } else {
                         ribbon.setText(getString(R.string.Gift2LimitedAuction), true);
                     }
+                } else if (gift.is_new) {
+                    ribbon.setVisibility(View.VISIBLE);
+                    setRibbonColorKey(Theme.key_gift_ribbon);
+                    ribbon.setStrokeColor(0);
+                    ribbonStrokeThemed = false;
+                    ribbon.setBackdrop(null);
+                    ribbon.setText(getString(R.string.Gift2NewRibbon), true);
                 } else if (gift.require_premium) {
                     ribbon.setVisibility(View.VISIBLE);
                     ribbon.setBackdrop(null);
@@ -3131,7 +3168,7 @@ public class GiftSheet extends BottomSheetWithRecyclerListView implements Notifi
             });
             if (view.isAttachedToWindow()) pattern.attach();
             this.withShadow = withShadow;
-            paint.setColor(themedPaintColor = Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider));
+            paint.setColor(themedPaintColor = Theme.getCardColor(resourcesProvider));
             checkShadow(withShadow);
             selectedPaint.setStyle(Paint.Style.STROKE);
             strokePaint.setStyle(Paint.Style.STROKE);
@@ -3169,10 +3206,36 @@ public class GiftSheet extends BottomSheetWithRecyclerListView implements Notifi
 
         private int themedPaintColor;
 
+        private int liftedColor;
+        private float liftedProgress;
+
+        /**
+         * A card lifted for its menu (by progress): on the menu's glass (color 0) its fill goes, otherwise a see-through
+         * card colour becomes the menu's background colour.
+         */
+        public void setLifted(int color, float progress) {
+            liftedColor = color;
+            liftedProgress = progress;
+        }
+
+        private int getFillColor() {
+            final int color = Theme.getCardColor(resourcesProvider);
+            if (liftedProgress <= 0f) {
+                return color;
+            }
+            if (liftedColor == 0) {
+                return Theme.multAlpha(color, 1f - liftedProgress);
+            }
+            if (Color.alpha(color) == 0xFF) {
+                return color;
+            }
+            return ColorUtils.blendARGB(color, liftedColor, liftedProgress);
+        }
+
         public void draw(@NonNull Canvas canvas, float largerParticlesAlpha) {
             if (paint.getColor() == themedPaintColor) {
                 // follow theme changes while the fill still is the theme color set in the constructor
-                final int color = Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider);
+                final int color = getFillColor();
                 if (color != themedPaintColor) {
                     paint.setColor(themedPaintColor = color);
                 }
@@ -3195,12 +3258,17 @@ public class GiftSheet extends BottomSheetWithRecyclerListView implements Notifi
             }
 
             final int shadowColor = Theme.getColor(Theme.key_dialogCardShadow, resourcesProvider);
-            final int filledColor = Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider);
+            final int filledColor = getFillColor();
             final boolean canUseShared = r == dp(11)
                 && shadowColor == Theme.getColor(Theme.key_dialogCardShadow)
                 && filledColor == Theme.getColor(Theme.key_windowBackgroundWhite);
 
             checkShadow(withShadow && !canUseShared);
+            // the backdrop is opaque whatever the fill's alpha (a see-through card colour)
+            final int fillColor = paint.getColor();
+            if (backdrop != null) {
+                paint.setAlpha(0xFF);
+            }
             if (canUseShared) {
                 if (staticSharedBackgroundDrawables == null) {
                     staticSharedBackgroundDrawables = new SharedBackgroundDrawables();
@@ -3227,6 +3295,7 @@ public class GiftSheet extends BottomSheetWithRecyclerListView implements Notifi
             } else {
                 canvas.drawRoundRect(rect, r, r, paint);
             }
+            paint.setColor(fillColor);
 
             final boolean clip = strokeColors != null || backdrop != null && !pattern.isEmpty();
             if (clip) {
