@@ -44,7 +44,6 @@ import com.google.zxing.common.detector.MathUtils;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.DispatchQueue;
 import org.telegram.messenger.ImageReceiver;
-import org.telegram.messenger.SharedConfig;
 import org.telegram.messenger.Utilities;
 import org.telegram.ui.ProfileActivity;
 
@@ -126,7 +125,6 @@ public class ProfileMetaballView extends View {
         );
         gradientPaint.setShader(gradientShader);
 
-        usingRenderNode &= SharedConfig.useNewBlur;
         if (usingRenderNode) {
             setLayerType(View.LAYER_TYPE_HARDWARE, null);
         }

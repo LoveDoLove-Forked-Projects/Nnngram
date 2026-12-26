@@ -2146,7 +2146,7 @@ public class StarsController {
             currentPendingReactions = new PendingPaidReactions(key, messageObject, chatActivity, ConnectionsManager.getInstance(currentAccount).getCurrentTime(), affect);
             currentPendingReactions.peer = peer;
         }
-        if (currentPendingReactions.amount + amount > MessagesController.getInstance(currentAccount).starsPaidReactionAmountMax) {
+        if (currentPendingReactions.amount + amount > MessagesController.getInstance(currentAccount).config.starsPaidReactionAmountMax.get()) {
             currentPendingReactions.close();
             currentPendingReactions = new PendingPaidReactions(key, messageObject, chatActivity, ConnectionsManager.getInstance(currentAccount).getCurrentTime(), affect);
         }
@@ -3761,7 +3761,7 @@ public class StarsController {
                     req.peer = MessagesController.getInstance(currentAccount).getInputPeer(dialogId);
                 }
                 req.offset = first ? "" : lastOffset;
-                req.limit = first ? Math.max(MessagesController.getInstance(currentAccount).stargiftsPinnedToTopLimit, 15) : 30;
+                req.limit = first ? Math.max(MessagesController.getInstance(currentAccount).config.stargiftsPinnedToTopLimit.get(), 15) : 30;
                 if (isCollection) {
                     req.flags |= 64;
                     req.collection_id = collectionId;
@@ -3769,13 +3769,15 @@ public class StarsController {
                 request = req;
             }
             final int[] reqId = new int[1];
+            // the own user, the owner of the gifts, may come as it was before an own change on its way meanwhile
+            final int selfStateVersion = MessagesController.getInstance(currentAccount).getSelfStateVersion();
             reqId[0] = currentRequestId = ConnectionsManager.getInstance(currentAccount).sendRequest(request, (res, err) -> AndroidUtilities.runOnUIThread(() -> {
                 if (reqId[0] != currentRequestId) return;
                 loading = false;
                 currentRequestId = -1;
                 if (res instanceof TL_stars.TL_payments_savedStarGifts) {
                     final TL_stars.TL_payments_savedStarGifts rez = (TL_stars.TL_payments_savedStarGifts) res;
-                    MessagesController.getInstance(currentAccount).putUsers(rez.users, false);
+                    MessagesController.getInstance(currentAccount).putUsers(rez.users, false, selfStateVersion);
                     MessagesController.getInstance(currentAccount).putChats(rez.chats, false);
 
                     if (first) {
@@ -3905,10 +3907,10 @@ public class StarsController {
                 if (!pin) {
                     return false;
                 }
-                if (pinned.size() + 1 > MessagesController.getInstance(currentAccount).stargiftsPinnedToTopLimit) {
+                if (pinned.size() + 1 > MessagesController.getInstance(currentAccount).config.stargiftsPinnedToTopLimit.get()) {
                     if (fixLimit) {
                         hitLimit = true;
-                        while (pinned.size() > 0 && pinned.size() + 1 > MessagesController.getInstance(currentAccount).stargiftsPinnedToTopLimit) {
+                        while (pinned.size() > 0 && pinned.size() + 1 > MessagesController.getInstance(currentAccount).config.stargiftsPinnedToTopLimit.get()) {
                             TL_stars.SavedStarGift pinnedGift = pinned.remove(pinned.size() - 1);
                             pinnedGift.pinned_to_top = false;
                         }
@@ -3948,6 +3950,53 @@ public class StarsController {
             if (toPosition < 0 || toPosition >= gifts.size()) return;
 
             gifts.add(toPosition, g);
+        }
+
+        /** The order to bring back if the reordering is discarded: the gifts as they are now. */
+        public ArrayList<TL_stars.SavedStarGift> getOrderSnapshot() {
+            return new ArrayList<>(gifts);
+        }
+
+        /** Whether the gifts that were in {@code snapshot} are in another order now (more pages may have loaded since). */
+        public boolean isOrderChanged(ArrayList<TL_stars.SavedStarGift> snapshot) {
+            if (snapshot == null) {
+                return false;
+            }
+            for (int i = 0, n = Math.min(snapshot.size(), gifts.size()); i < n; ++i) {
+                if (!StarsController.eq(snapshot.get(i), gifts.get(i))) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        /** Puts the gifts back in the order of {@code snapshot}, locally only; gifts loaded after it stay after them. */
+        public void restoreOrder(ArrayList<TL_stars.SavedStarGift> snapshot) {
+            savedPinnedState = null;
+            if (snapshot == null) {
+                return;
+            }
+            final ArrayList<TL_stars.SavedStarGift> rest = new ArrayList<>(gifts);
+            final ArrayList<TL_stars.SavedStarGift> restored = new ArrayList<>(gifts.size());
+            for (final TL_stars.SavedStarGift old : snapshot) {
+                for (int i = 0; i < rest.size(); ++i) {
+                    if (StarsController.eq(old, rest.get(i))) {
+                        restored.add(rest.remove(i));
+                        break;
+                    }
+                }
+            }
+            restored.addAll(rest);
+            gifts.clear();
+            gifts.addAll(restored);
+        }
+
+        /** Sends the order of a finished reordering when it differs from {@code snapshot}. */
+        public void sendReorder(ArrayList<TL_stars.SavedStarGift> snapshot) {
+            savedPinnedState = null;
+            if (snapshot == null || isOrderChanged(snapshot)) {
+                sendPinnedOrder();
+            }
         }
 
         public void reorderDone() {

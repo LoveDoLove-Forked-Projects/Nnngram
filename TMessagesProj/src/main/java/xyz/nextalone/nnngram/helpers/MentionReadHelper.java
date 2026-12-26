@@ -43,14 +43,14 @@ public class MentionReadHelper {
         }
         int currentAccount = msg.currentAccount;
         int timeDiff = ConnectionsManager.getInstance(currentAccount).getCurrentTime() - msg.messageOwner.date;
-        int expirePeriod = MessagesController.getInstance(currentAccount).chatReadMarkExpirePeriod;
+        int expirePeriod = MessagesController.getInstance(currentAccount).config.chatReadMarkExpirePeriod.get();
         if (timeDiff >= expirePeriod) {
             return false;
         }
         if (!ChatObject.isMegagroup(chat) && ChatObject.isChannel(chat)) {
             return false;
         }
-        if (chatInfo != null && chatInfo.participants_count > MessagesController.getInstance(currentAccount).chatReadMarkSizeThreshold) {
+        if (chatInfo != null && chatInfo.participants_count > MessagesController.getInstance(currentAccount).config.chatReadMarkSizeThreshold.get()) {
             return false;
         }
         return true;
